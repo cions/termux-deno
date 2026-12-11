@@ -1,0 +1,15 @@
+--- a/build.rs
++++ b/build.rs
+@@ -312,6 +312,12 @@
+       "arm64-apple-ios"
+     };
+     clang_args.push(format!("--target={clang_target}"));
++  } else if target_os == "android" {
++    let target_triple = env::var("TARGET").unwrap();
++    let android_api = env::var("ANDROID_API").unwrap();
++    let ndk_sysroot = env::var("ANDROID_NDK_SYSROOT").unwrap();
++    clang_args.push(format!("--target={target_triple}{android_api}"));
++    clang_args.push(format!("--sysroot={ndk_sysroot}"));
+   }
+ 
+   let bindings = bindgen::Builder::default()

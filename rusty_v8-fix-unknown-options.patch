@@ -1,6 +1,21 @@
 --- a/build/config/compiler/BUILD.gn
 +++ b/build/config/compiler/BUILD.gn
-@@ -636,13 +636,6 @@
+@@ -606,14 +606,6 @@ config("compiler") {
+   if (is_clang) {
+     # Flags for diagnostics.
+     cflags += [ "-fcolor-diagnostics" ]
+-    if (!is_wasm) {
+-      if (!is_win) {
+-        cflags += [ "-fdiagnostics-show-inlining-chain" ]
+-      } else {
+-        # Combine after https://github.com/llvm/llvm-project/pull/192241
+-        cflags += [ "/clang:-fdiagnostics-show-inlining-chain" ]
+-      }
+-    }
+     if (diagnostics_print_source_range_info && !is_win) {
+       cflags += [ "-fdiagnostics-print-source-range-info" ]
+     }
+@@ -644,13 +636,6 @@ config("compiler") {
        ]
      }
  
@@ -14,24 +29,23 @@
      # TODO(hans): Remove this once Clang generates better optimized debug info
      # by default. https://crbug.com/765793
      cflags += [
---- a/build/config/compiler/BUILD.gn
-+++ b/build/config/compiler/BUILD.gn
-@@ -600,12 +600,6 @@
-   if (is_clang) {
-     # Flags for diagnostics.
-     cflags += [ "-fcolor-diagnostics" ]
--    if (!is_win) {
--      cflags += [ "-fdiagnostics-show-inlining-chain" ]
--    } else {
--      # Combine after https://github.com/llvm/llvm-project/pull/192241
--      cflags += [ "/clang:-fdiagnostics-show-inlining-chain" ]
+@@ -1985,13 +1970,6 @@ config("default_warnings") {
+       "-Wno-psabi",
+     ]
+ 
+-    if (!is_wasm) {
+-      cflags += [
+-        # TODO(crbug.com/526996813): Figure out what to do about this.
+-        "-Wno-stringop-overread",
+-      ]
 -    }
-     if (diagnostics_print_source_range_info && !is_win) {
-       cflags += [ "-fdiagnostics-print-source-range-info" ]
-     }
+-
+     cflags_cc += [
+       # Disables for C++ only
+       "-Wno-invalid-offsetof",  # offsetof on non-standard-layout type
 --- a/build/config/sanitizers/sanitizers.gni
 +++ b/build/config/sanitizers/sanitizers.gni
-@@ -534,13 +534,6 @@
+@@ -535,13 +535,6 @@ template("ubsan_hardening") {
        cflags = [
          "-fsanitize=${invoker.sanitizer}",
          "-fsanitize-trap=${invoker.sanitizer}",
@@ -45,3 +59,17 @@
        ]
        if (defined(invoker.cflags)) {
          cflags += invoker.cflags
+--- a/v8/BUILD.gn
++++ b/v8/BUILD.gn
+@@ -2026,11 +2026,6 @@ config("toolchain") {
+       # Ported from v8 bazel: https://crrev.com/c/3368869
+       "-Wno-stringop-overflow",
+ 
+-      # Fix a number of bogus errors with gcc12
+-      # TODO(miladfarca): re-evaluate for future gcc upgrades
+-      # https://gcc.gnu.org/bugzilla/show_bug.cgi?id=111499
+-      "-Wno-stringop-overread",
+-
+       # https://gcc.gnu.org/bugzilla/show_bug.cgi?id=104336
+       "-Wno-restrict",
+ 

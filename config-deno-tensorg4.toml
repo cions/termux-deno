@@ -7,21 +7,14 @@ opt-level = 3
 split-debuginfo = "off"
 strip = "debuginfo"
 
-[profile.release.package.p521]
-debug = false
-
 [target."aarch64-linux-android"]
 linker = "clang"
 rustflags = [
 	"-C", "default-linker-libraries=yes",
 	"-C", "link-arg=--target=aarch64-linux-android34",
-	"-C", "link-arg=-B/data/data/com.termux/files/usr/tmp/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/34",
+	"-C", "link-arg=-B/data/data/com.termux/files/usr/tmp/android-ndk-r31-beta1/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/34",
 	"-C", "target-cpu=cortex-x4",
 ]
-
-[patch.crates-io]
-cranelift-codegen = { path = "/data/data/com.termux/files/home/cranelift-codegen" }
-deno_core = { path = "/data/data/com.termux/files/home/deno_core" }
 
 [env]
 CC = "clang"
@@ -30,7 +23,7 @@ AR = "llvm-ar"
 NM = "llvm-nm"
 CFLAGS = "--target=aarch64-linux-android34 -O3 -mcpu=cortex-x4 -flto=thin -femulated-tls"
 CXXFLAGS = "--target=aarch64-linux-android34 -O3 -mcpu=cortex-x4 -flto=thin -femulated-tls"
-LDFLAGS = "--target=aarch64-linux-android34 -B/data/data/com.termux/files/usr/tmp/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/34"
+LDFLAGS = "--target=aarch64-linux-android34 -B/data/data/com.termux/files/usr/tmp/android-ndk-r31-beta1/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/34"
 CXXSTDLIB = "c++_shared"
 
 GN_ARGS = "use_custom_libcxx=false"

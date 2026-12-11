@@ -1,6 +1,6 @@
 --- a/build/toolchain/linux/unbundle/BUILD.gn
 +++ b/build/toolchain/linux/unbundle/BUILD.gn
-@@ -17,8 +17,8 @@ gcc_toolchain("default") {
+@@ -17,8 +17,8 @@
    extra_ldflags = getenv("LDFLAGS")
  
    toolchain_args = {
@@ -11,7 +11,7 @@
    }
  }
  
-@@ -35,7 +35,8 @@ gcc_toolchain("host") {
+@@ -35,7 +35,8 @@
    extra_ldflags = getenv("BUILD_LDFLAGS")
  
    toolchain_args = {

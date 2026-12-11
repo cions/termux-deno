@@ -1,0 +1,14 @@
+--- a/v8/BUILD.gn
++++ b/v8/BUILD.gn
+@@ -2697,6 +2697,11 @@
+       foreach(flag, current_win_toolchain_data.include_flags_imsvc_list) {
+         args += [ "--extra-flag=$flag" ]
+       }
++    } else if (is_android) {
++      args += [
++        "--extra-flag=-isystem",
++        "--extra-flag=${android_toolchain_root}/sysroot/usr/include/c++/v1",
++      ]
+     }
+   }
+ }

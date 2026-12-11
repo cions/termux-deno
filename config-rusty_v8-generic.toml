@@ -11,9 +11,10 @@ strip = "symbols"
 CFLAGS = "-O3 -femulated-tls"
 CXXFLAGS = "-O3 -femulated-tls"
 BUILD_CFLAGS = "-O3 -march=core-avx2"
-BUILD_CXXFLAGS = "-O3 -march=core-avx2"
+BUILD_CXXFLAGS = "-O3 -march=core-avx2 -stdlib=libc++"
+BUILD_LDFLAGS = "-stdlib=libc++"
 CFLAGS_x86_64_unknown_linux_gnu = "-O3 -march=core-avx2"
-CXXFLAGS_x86_64_unknown_linux_gnu = "-O3 -march=core-avx2"
+CXXFLAGS_x86_64_unknown_linux_gnu = "-O3 -march=core-avx2 -stdlib=libc++"
 CXXSTDLIB = "c++"
 
 V8_FROM_SOURCE = "1"
@@ -26,16 +27,15 @@ custom_toolchain="//build/toolchain/linux/unbundle:default" \
 host_toolchain="//build/toolchain/linux/unbundle:host" \
 v8_snapshot_toolchain="//build/toolchain/linux/unbundle:host" \
 use_sysroot=false \
-clang_version="21" \
-android_ndk_root="/home/runner/work/termux-deno/android-ndk-r29" \
-android_ndk_version="r29" \
+clang_version="23" \
+android_ndk_root="/home/runner/work/termux-deno/android-ndk-r31-beta1" \
 android_ndk_api_level=24 \
 is_official_build=true \
 is_high_end_android=false \
 optimize_for_size=false \
 is_component_build=false \
 use_custom_libcxx=false \
-use_custom_libcxx_for_host=true \
+use_custom_libcxx_for_host=false \
 use_thin_lto=false \
 is_debug=false \
 symbol_level=0 \
@@ -47,5 +47,7 @@ chrome_pgo_phase=0 \
 enable_resource_allowlist_generation=false \
 v8_builtins_profiling_log_file="" \
 v8_advanced_bigint_algorithms=true \
-v8_use_siphash=true\
+v8_use_siphash=true \
+v8_metagen_libclang_so="/home/runner/work/termux-deno/android-ndk-r31-beta1/toolchains/llvm/prebuilt/linux-x86_64/lib/libclang.so" \
+v8_metagen_libclang_bindings_dir="/home/runner/work/termux-deno/android-ndk-r31-beta1/toolchains/llvm/prebuilt/linux-x86_64/lib/python3/site-packages"\
 """

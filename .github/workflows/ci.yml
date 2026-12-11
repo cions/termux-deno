@@ -22,8 +22,8 @@ permissions:
   contents: write
 
 env:
-  ANDROID_NDK_VERSION: "r29"
-  LLVM_VERSION: "21"
+  ANDROID_NDK_VERSION: "r31-beta1"
+  LLVM_VERSION: "23"
 
 jobs:
   create-release:
@@ -34,8 +34,6 @@ jobs:
     outputs:
       DENO_VERSION: ${{ steps.version.outputs.DENO_VERSION }}
       LIBRUSTY_V8_VERSION: ${{ steps.version.outputs.LIBRUSTY_V8_VERSION }}
-      CRANELIFT_CODEGEN_VERSION: ${{ steps.version.outputs.CRANELIFT_CODEGEN_VERSION }}
-      DENO_CORE_VERSION: ${{ steps.version.outputs.DENO_CORE_VERSION }}
       TAG_NAME: ${{ steps.version.outputs.TAG_NAME }}
 
     steps:
@@ -61,8 +59,6 @@ jobs:
         if [[ -z "${LIBRUSTY_V8_VERSION}" ]]; then
             LIBRUSTY_V8_VERSION="$(deno_dep_version "v8")"
         fi
-        CRANELIFT_CODEGEN_VERSION="$(deno_dep_version "cranelift-codegen")"
-        DENO_CORE_VERSION="$(deno_dep_version "deno_core")"
 
         TAG_NAME="${DENO_VERSION}"
         if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
@@ -74,8 +70,6 @@ jobs:
         cat <<EOF >> "${GITHUB_OUTPUT}"
         DENO_VERSION=${DENO_VERSION}
         LIBRUSTY_V8_VERSION=${LIBRUSTY_V8_VERSION}
-        CRANELIFT_CODEGEN_VERSION=${CRANELIFT_CODEGEN_VERSION}
-        DENO_CORE_VERSION=${DENO_CORE_VERSION}
         TAG_NAME=${TAG_NAME}
         EOF
 
@@ -104,7 +98,7 @@ jobs:
     needs:
     - create-release
 
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
 
     strategy:
       matrix:
@@ -124,13 +118,13 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
 
     - name: Setup LLVM
       env:
         DEBIAN_FRONTEND: "noninteractive"
       run: |
-        echo "deb https://apt.llvm.org/noble/ llvm-toolchain-noble-${LLVM_VERSION} main" | \
+        echo "deb https://apt.llvm.org/resolute/ llvm-toolchain-resolute-${LLVM_VERSION} main" | \
             sudo tee /etc/apt/sources.list.d/llvm.list
         sudo curl -fsSL -o /etc/apt/trusted.gpg.d/apt.llvm.org.asc \
             https://apt.llvm.org/llvm-snapshot.gpg.key
@@ -169,13 +163,13 @@ jobs:
 
     - name: Setup Android NDK
       run: |
-        curl -fLO "https://dl.google.com/android/repository/android-ndk-${ANDROID_NDK_VERSION}-linux.zip"
-        unzip -d "${RUNNER_WORKSPACE}" "android-ndk-${ANDROID_NDK_VERSION}-linux.zip"
+        curl -fLO "https://dl.google.com/android/repository/android-ndk-${ANDROID_NDK_VERSION}-linux-x86_64.zip"
+        unzip -d "${RUNNER_WORKSPACE}" "android-ndk-${ANDROID_NDK_VERSION}-linux-x86_64.zip"
 
         ANDROID_NDK="${RUNNER_WORKSPACE}/android-ndk-${ANDROID_NDK_VERSION}"
         ANDROID_NDK_BIN="${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin"
         ANDROID_NDK_SYSROOT="${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
-        BINDGEN_EXTRA_CLANG_ARGS="--sysroot=${ANDROID_NDK_SYSROOT}"
+        LIBCLANG_PATH="${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/lib"
         CLANG_BASE_PATH="${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64"
         CC="${ANDROID_NDK_BIN}/${TARGET}${ANDROID_API}-clang"
         CXX="${ANDROID_NDK_BIN}/${TARGET}${ANDROID_API}-clang++"
@@ -187,7 +181,7 @@ jobs:
         ANDROID_NDK=${ANDROID_NDK}
         ANDROID_NDK_BIN=${ANDROID_NDK_BIN}
         ANDROID_NDK_SYSROOT=${ANDROID_NDK_SYSROOT}
-        BINDGEN_EXTRA_CLANG_ARGS=${BINDGEN_EXTRA_CLANG_ARGS}
+        LIBCLANG_PATH=${LIBCLANG_PATH}
         CLANG_BASE_PATH=${CLANG_BASE_PATH}
         CC=${CC}
         CXX=${CXX}
@@ -201,7 +195,7 @@ jobs:
         EOF
 
     - name: Checkout rusty_v8
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
       with:
         repository: denoland/rusty_v8
         ref: ${{ env.LIBRUSTY_V8_VERSION }}
@@ -210,24 +204,23 @@ jobs:
 
     - name: Patch rusty_v8
       run: |
-        patch -d rusty_v8 -p1 < rusty_v8-cross-toolchain.patch
+        patch -d rusty_v8 -p1 < rusty_v8-android-ndk-root.patch
+        patch -d rusty_v8 -p1 < rusty_v8-android-ndk-version-roll.patch
+        patch -d rusty_v8 -p1 < rusty_v8-bindgen-extra-args.patch
         patch -d rusty_v8 -p1 < rusty_v8-compiler-rt-builtins.patch
+        patch -d rusty_v8 -p1 < rusty_v8-cross-toolchain.patch
         patch -d rusty_v8 -p1 < rusty_v8-fix-unknown-options.patch
-        patch -d rusty_v8 -p1 < rusty_v8-revert-android-ndk-autorollable.patch
+        patch -d rusty_v8 -p1 < rusty_v8-metagen-libcxx.patch
+        patch -d rusty_v8 -p1 < rusty_v8-no-use_sysroot.patch
 
     - id: cache
       name: Cache build artifacts
-      uses: actions/cache@v5
+      uses: actions/cache@v6
       with:
         key: ${{ env.LIBRUSTY_V8_VERSION }}-${{ env.TARGET_CPU }}-${{ hashFiles(format('config-rusty_v8-{0}.toml', env.TARGET_CPU), 'rusty_v8-*.patch') }}
         path: |
           ${{ env.CARGO_BUILD_TARGET_DIR }}/${{ env.TARGET }}/release/gn_out/obj/librusty_v8.a
           ${{ env.CARGO_BUILD_TARGET_DIR }}/${{ env.TARGET }}/release/gn_out/src_binding.rs
-
-    - name: Install sysroot
-      if: steps.cache.outputs.cache-hit != 'true'
-      working-directory: rusty_v8
-      run: build/linux/sysroot_scripts/install-sysroot.py --arch=amd64
 
     - name: Build rusty_v8
       if: steps.cache.outputs.cache-hit != 'true'
@@ -254,7 +247,7 @@ jobs:
     - create-release
     - build-rustyv8
 
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
 
     container:
       image: termux/termux-docker:aarch64
@@ -282,15 +275,12 @@ jobs:
       REPOSITORY_URL: ${{ github.event.repository.clone_url }}
       DENO_VERSION: ${{ needs.create-release.outputs.DENO_VERSION }}
       LIBRUSTY_V8_VERSION: ${{ needs.create-release.outputs.LIBRUSTY_V8_VERSION }}
-      CRANELIFT_CODEGEN_VERSION: ${{ needs.create-release.outputs.CRANELIFT_CODEGEN_VERSION }}
-      DENO_CORE_VERSION: ${{ needs.create-release.outputs.DENO_CORE_VERSION }}
       TAG_NAME: ${{ needs.create-release.outputs.TAG_NAME }}
       RUSTY_V8_ARCHIVE: "/data/data/com.termux/files/usr/tmp/librusty_v8.a"
       RUSTY_V8_SRC_BINDING_PATH: "/data/data/com.termux/files/usr/tmp/src_binding.rs"
       CARGO_BUILD_TARGET_DIR: "/data/data/com.termux/files/usr/tmp/cargo-build"
       CARGO_INSTALL_ROOT: "/data/data/com.termux/files/usr/tmp/cargo-install"
       CARGO_NET_GIT_FETCH_WITH_CLI: "true"
-      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
 
     defaults:
       run:
@@ -327,8 +317,8 @@ jobs:
 
     - name: Setup Android NDK
       run: |
-        curl -fLO "https://dl.google.com/android/repository/android-ndk-${ANDROID_NDK_VERSION}-linux.zip"
-        unzip -d "${TMPDIR}" "android-ndk-${ANDROID_NDK_VERSION}-linux.zip"
+        curl -fLO "https://dl.google.com/android/repository/android-ndk-${ANDROID_NDK_VERSION}-linux-x86_64.zip"
+        unzip -d "${TMPDIR}" "android-ndk-${ANDROID_NDK_VERSION}-linux-x86_64.zip"
 
     - name: Checkout
       run: |
@@ -351,18 +341,6 @@ jobs:
             --pattern "${LIBRUSTY_V8_NAME}" --output "${RUSTY_V8_ARCHIVE}"
         gh release download "${TAG_NAME}" \
             --pattern "${SRC_BINDING_NAME}" --output "${RUSTY_V8_SRC_BINDING_PATH}"
-
-    - name: Fetch and patch cranelift-codegen
-      run: |
-        curl -fL -A "github.com/cions/termux-deno" "https://crates.io/api/v1/crates/cranelift-codegen/${CRANELIFT_CODEGEN_VERSION#v}/download" | \
-            tar zx --strip-components=1 --one-top-level=cranelift-codegen
-        patch -d cranelift-codegen -p1 < cranelift-codegen-fix-rustc-segfault.patch
-
-    - name: Fetch and patch deno_core
-      run: |
-        curl -fL -A "github.com/cions/termux-deno" "https://crates.io/api/v1/crates/deno_core/${DENO_CORE_VERSION#v}/download" | \
-            tar zx --strip-components=1 --one-top-level=deno_core
-        patch -d deno_core -p1 < deno_core-errno_location.patch
 
     - name: Build deno
       run: cargo install --version "${DENO_VERSION#v}" --locked -vv deno
